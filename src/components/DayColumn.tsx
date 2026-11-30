@@ -1,4 +1,4 @@
-import { Check, Clock, DotsThree, Moon, PencilSimple, Plus, Sun, SunHorizon } from "@phosphor-icons/react"
+import { Check, Clock, DotsThree, Moon, PencilSimple, Plus, Sun, SunHorizon, Trash } from "@phosphor-icons/react"
 import { Fragment, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement, type RefObject } from "react"
 import { getCardDrag, setCardDrag, setDropSlot, useCardDrag } from "../lib/cardDrag"
 import { celebrate } from "../lib/celebrate"
@@ -116,6 +116,7 @@ export function DayColumn({
   onDropRoutine,
   onDropCard,
   onReorder,
+  onClear,
   focusKey,
   className = "",
   showHeader = true,
@@ -146,6 +147,7 @@ export function DayColumn({
   onReorder?: (keys: string[]) => void
   /** "day:kind:id" of the focused item, to highlight it. */
   focusKey?: string
+  onClear?: () => void
   className?: string
 }) {
   const isToday = day === today
@@ -234,7 +236,7 @@ export function DayColumn({
           style={isToday ? { background: TODAY_BG } : undefined}
           className={`sticky top-14 z-20 -mx-2 flex flex-col gap-2 px-2 pt-3 pb-2 xl:top-0 ${isToday ? "" : "bg-bg"}`}
         >
-          <DayHead day={day} today={today} blocks={blocks} routine={routine} onRoutine={onRoutine} showHeader={showHeader} />
+          <DayHead day={day} today={today} blocks={blocks} routine={routine} onRoutine={onRoutine} onClear={onClear} showHeader={showHeader} />
         </div>
       )}
       {!head && <div className="h-1" aria-hidden />}
@@ -302,6 +304,7 @@ export function DayHead({
   blocks,
   routine = [],
   onRoutine,
+  onClear,
   showHeader = true,
 }: {
   day: DayKey
@@ -309,6 +312,8 @@ export function DayHead({
   blocks: DayBlock[]
   routine?: { item: RoutineItem; time?: string }[]
   onRoutine?: (item: RoutineItem) => void
+  /** Take every task off this day (asks first). */
+  onClear?: () => void
   showHeader?: boolean
 }) {
   const isToday = day === today
@@ -327,18 +332,30 @@ export function DayHead({
           {String(dayOfMonth(day)).padStart(2, "0")}
         </p>
         </div>
-        <p className="mt-1 text-xs text-ink-3 tabular-nums" title={`${done} of ${items.length} tasks done`}>
-          {items.length ? `${done}/${items.length} done` : "\u00a0"}
-        </p>
+        <div className="group/clear mt-1 flex items-center gap-1">
+          <p className="text-xs text-ink-3 tabular-nums" title={`${done} of ${items.length} tasks done`}>
+            {items.length ? `${done}/${items.length} done` : "\u00a0"}
+          </p>
+          {onClear && blocks.length > 0 && (
+            <button
+              onClick={onClear}
+              aria-label={`Clear all tasks on ${formatDow(day)} ${dayOfMonth(day)}`}
+              title="Clear this day"
+              className="press grid size-5 place-items-center rounded text-ink-3 opacity-0 group-hover/clear:opacity-100 hover:text-danger focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+            >
+              <Trash size={12} />
+            </button>
+          )}
+        </div>
       </header>
       )}
 
       {routine.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label="Routine">
           {routine.map(({ item, time }) => {
-            // Colour follows the icon: amber sun for morning, violet moon for evening, grey clock for your own.
+            // Colour follows the icon: orange sun for morning, violet moon for evening, grey clock for your own.
             const Icon = !item.daily ? Clock : item.when === "morning" ? SunHorizon : Moon
-            const color = !item.daily ? "slate" : item.when === "morning" ? "amber" : "violet"
+            const color = !item.daily ? "slate" : item.when === "morning" ? "orange" : "violet"
             return (
               <button
                 key={item.id}
@@ -350,10 +367,10 @@ export function DayHead({
                 aria-pressed={!!time}
                 style={{ ["--hc" as string]: colorVar(color) }}
                 className={`press flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-medium disabled:opacity-40 ${
-                  time ? "hc-soft hc-text" : "border-[1.5px] border-dashed border-[color-mix(in_oklab,var(--hc)_40%,transparent)] bg-surface text-ink-2"
+                  time ? "hc-chip font-semibold" : "border-[1.5px] border-dashed border-[color-mix(in_oklab,var(--hc)_60%,transparent)] bg-surface text-ink"
                 }`}
               >
-                <Icon size={18} weight={time ? "fill" : "regular"} className="hc-text shrink-0" />
+                <Icon size={18} weight={time ? "fill" : "regular"} className={`shrink-0 ${time ? "" : "hc-text"}`} />
                 {/* Not logged: the name (just the icon in narrow columns). Logged: the icon says which, so only the time. */}
                 {!time && <span className="truncate @max-[13rem]:hidden">{item.name}</span>}
                 {time && <span className="shrink-0 tabular-nums">{time}</span>}

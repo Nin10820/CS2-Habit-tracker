@@ -11,7 +11,7 @@ export const RoutineIcon = ({ item, size = 18 }: { item: RoutineItem; size?: num
   !item.daily ? (
     <Clock size={size} className="shrink-0 text-ink-3" />
   ) : item.when === "morning" ? (
-    <SunHorizon size={size} className="shrink-0 text-[var(--h-amber)]" />
+    <SunHorizon size={size} className="shrink-0 text-[var(--h-orange)]" />
   ) : (
     <Moon size={size} className="shrink-0 text-[var(--h-violet)]" />
   )

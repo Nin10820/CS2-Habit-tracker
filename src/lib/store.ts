@@ -394,6 +394,32 @@ export function useStore() {
   }, [])
 
   /**
+   * Take everything off one day: its one-off tasks are deleted, and the groups on it leave that day only
+   * (a repeating group skips it, a one-day group goes). Its ticks, times and card order go too.
+   */
+  const clearDay = useCallback((day: DayKey) => {
+    setData((d) => {
+      const drop = <T,>(r: Record<DayKey, T>) => {
+        const { [day]: _, ...rest } = r
+        return rest
+      }
+      const checks: AppData["checks"] = {}
+      for (const [id, ds] of Object.entries(d.checks)) {
+        const left = drop(ds)
+        if (Object.keys(left).length) checks[id] = left
+      }
+      return {
+        ...d,
+        tasks: d.tasks.filter((t) => t.day !== day),
+        plans: d.plans.flatMap((p) => (!planOn(p, day) ? [p] : p.repeat ? [{ ...p, skip: [...(p.skip ?? []), day] }] : [])),
+        checks,
+        times: drop(d.times),
+        order: drop(d.order),
+      }
+    })
+  }, [])
+
+  /**
    * Move a group from one day to another (a card dragged across days): it leaves `from` (a repeating plan
    * skips that day) and is put on `to` (un-skipping it there, or a one-day plan), with its one-off tasks.
    */
@@ -483,6 +509,7 @@ export function useStore() {
     deleteGroup,
     addPlan,
     removeFromDay,
+    clearDay,
     moveGroup,
     stopRepeat,
   }

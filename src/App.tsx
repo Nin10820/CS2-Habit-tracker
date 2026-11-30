@@ -15,7 +15,8 @@ import { AiSheet } from "./components/AiSheet";
 import { GroupCard } from "./components/GroupCard";
 import { HistorySheet } from "./components/HistorySheet";
 import { ProgressPanel } from "./components/ProgressPanel";
-import { SettingsSheet } from "./components/SettingsSheet";
+import { SettingsSheet } from "./components/SettingsSheet"
+import { ConfirmSheet } from "./components/Sheet";
 import { DayGroupSheet } from "./components/DayGroupSheet";
 import { DocSheet } from "./components/DocSheet";
 import {
@@ -28,7 +29,7 @@ import { GroupSheet } from "./components/GroupSheet";
 import { AddSheet, TaskSheet } from "./components/TaskSheet";
 import { MiniPlayer, useFocusTimer, type FocusTask } from "./components/Timer";
 import { WeekBoard } from "./components/WeekBoard";
-import { todayKey, type DayKey } from "./lib/date";
+import { formatLong, todayKey, type DayKey } from "./lib/date";
 import { dueItems, routineDay, suggestTime } from "./lib/routine";
 import { groupDefs, itemsForDay } from "./lib/stats";
 import { useStore } from "./lib/store";
@@ -131,6 +132,8 @@ type SheetState =
   | { kind: "ai"; note?: string }
   /** Daily check-ins and the 1%-better trend. */
   | { kind: "history" }
+  /** Asks before taking every task off a day. */
+  | { kind: "clearDay"; day: DayKey }
   | null;
 
 const iconBtn =
@@ -486,6 +489,7 @@ export default function App() {
           onGroupMenu={(groupId, day) =>
             setSheet({ kind: "dayGroup", groupId, day })
           }
+          onClearDay={(day) => setSheet({ kind: "clearDay", day })}
           onRoutine={logRoutine}
           onDropRoutine={(id, day) => {
             // A quick-list item dropped on a day becomes a task there.
@@ -647,6 +651,19 @@ export default function App() {
           onClose={() => setSheet(null)}
         />
       )}
+      {sheet?.kind === "clearDay" &&
+        (() => {
+          const n = itemsForDay(data, sheet.day).length
+          return (
+            <ConfirmSheet
+              title={`Clear ${formatLong(sheet.day)}?`}
+              body={`Takes all ${n} ${n === 1 ? "task" : "tasks"} off this day. Repeating groups only skip this day; your other days stay as they are.`}
+              confirmLabel="Clear day"
+              onConfirm={() => store.clearDay(sheet.day)}
+              onClose={() => setSheet(null)}
+            />
+          )
+        })()}
       {sheet?.kind === "history" && (
         <HistorySheet
           data={data}

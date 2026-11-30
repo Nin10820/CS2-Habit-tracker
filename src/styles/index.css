@@ -120,6 +120,11 @@ html.scroll-intro::-webkit-scrollbar-thumb {
 .hc-text {
   color: var(--hc);
 }
+/* A logged routine chip: a firmer tint than .hc-soft, with deep (light) / pale (dark) text on it. */
+.hc-chip {
+  background: color-mix(in oklab, var(--hc) 20%, var(--surface));
+  color: color-mix(in oklab, var(--hc) 55%, var(--text));
+}
 /* Text on a .hc-soft band: the colour pulled toward the text colour (deep in light, pale in dark). */
 .hc-ink {
   color: color-mix(in oklab, var(--hc) 60%, var(--text));

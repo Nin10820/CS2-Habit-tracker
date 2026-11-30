@@ -51,6 +51,7 @@ export function WeekBoard({
   onFocus,
   onFocusGroup,
   onGroupMenu,
+  onClearDay,
   onRoutine,
   onDropRoutine,
   onDropCard,
@@ -69,6 +70,8 @@ export function WeekBoard({
   onFocusGroup: (groupId: string, day: DayKey) => void
   /** The "⋯" on a group card: edit the group, or take it off the day. */
   onGroupMenu: (groupId: string, day: DayKey) => void
+  /** Take every task off a day. */
+  onClearDay: (day: DayKey) => void
   /** Log a routine moment's time on a day. */
   onRoutine: (item: RoutineItem, day: DayKey) => void
   /** A routine moment dragged from the Routine card onto a day. */
@@ -208,6 +211,7 @@ export function WeekBoard({
           onFocus={(i) => onFocus(i, day)}
           onFocusGroup={(g) => onFocusGroup(g, day)}
           onGroupMenu={(g) => onGroupMenu(g, day)}
+          onClear={() => onClearDay(day)}
           routine={routineFor(day)}
           onRoutine={(i) => onRoutine(i, day)}
           onDropRoutine={(id) => onDropRoutine(id, day)}
@@ -239,7 +243,7 @@ export function WeekBoard({
                 style={k === today ? { background: TODAY_BG } : undefined}
                 className="flex min-w-0 flex-1 basis-0 flex-col gap-2 px-2 pt-2 pb-3"
               >
-                <DayHead day={k} today={today} blocks={blocksForDay(data, k)} routine={routineFor(k)} onRoutine={(i) => onRoutine(i, k)} />
+                <DayHead day={k} today={today} blocks={blocksForDay(data, k)} routine={routineFor(k)} onRoutine={(i) => onRoutine(i, k)} onClear={() => onClearDay(k)} />
               </div>
             ))}
           </div>

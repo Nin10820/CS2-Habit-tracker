@@ -13,6 +13,8 @@
   --surface-2: #f6f5f4;
   --border: #ebe9e6;
   --card-line: #e9e6e3;
+  /* Today's column: a faint wash of the accent in light mode. */
+  --today-bg: color-mix(in oklab, var(--accent) 3.5%, var(--bg));
   /* Text a touch softer than pure black: less contrast, easier on the eye. */
   --text: #2a2f31;
   --text-2: #5a5f63;
@@ -45,14 +47,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1113;
-    --surface: #181b1f;
-    --surface-2: #22262b;
-    --border: #2c3137;
-    --card-line: #262a30;
-    --text: #e2e4e8;
-    --text-2: #a9afb8;
-    --text-3: #7f8691;
+    --bg: #17181b;
+    --surface: #1f2124;
+    --surface-2: #292b30;
+    --border: #35383e;
+    --card-line: #2e3035;
+    /* Dark is neutral charcoal (no blue/green cast), a step lighter, with brighter text. */
+    --text: #f1f2f4;
+    --text-2: #c2c6cc;
+    --text-3: #8f949b;
+    /* Today's column: just a lighter grey, no accent tint (that turned murky green on near-black). */
+    --today-bg: #222429;
     --accent: #5cc597;
     --accent-soft: #1b3128;
     --on-accent: #0b1a13;
@@ -78,14 +83,17 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #0f1113;
-  --surface: #181b1f;
-  --surface-2: #22262b;
-  --border: #2c3137;
-  --card-line: #262a30;
-  --text: #e2e4e8;
-  --text-2: #a9afb8;
-  --text-3: #7f8691;
+  --bg: #17181b;
+  --surface: #1f2124;
+  --surface-2: #292b30;
+  --border: #35383e;
+  --card-line: #2e3035;
+  /* Dark is neutral charcoal (no blue/green cast), a step lighter, with brighter text. */
+  --text: #f1f2f4;
+  --text-2: #c2c6cc;
+  --text-3: #8f949b;
+  /* Today's column: just a lighter grey, no accent tint (that turned murky green on near-black). */
+  --today-bg: #222429;
   --accent: #5cc597;
   --accent-soft: #1b3128;
   --on-accent: #0b1a13;

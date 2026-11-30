@@ -312,3 +312,26 @@ html.scroll-intro::-webkit-scrollbar-thumb {
   list-style: none;
   margin-left: -1.3rem;
 }
+
+/*
+ * The Focus side panel from 1280px: a plain column, just on its own background a step apart from
+ * the board. Inside it, rows sit one step lighter so they still lift off the panel in dark mode.
+ */
+@media (min-width: 1280px) {
+  .panel-float {
+    background: #f5f4f2;
+    --surface-2: #ebe9e6;
+  }
+  :root[data-theme="dark"] .panel-float {
+    background: #1e2024;
+    --surface: #282a2f;
+    --surface-2: #31343a;
+  }
+}
+@media (min-width: 1280px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .panel-float {
+    background: #1e2024;
+    --surface: #282a2f;
+    --surface-2: #31343a;
+  }
+}

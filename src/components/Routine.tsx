@@ -1,4 +1,4 @@
-import { Check, Clock, DotsSixVertical, Moon, PencilSimple, Plus, SunHorizon, Trash } from "@phosphor-icons/react"
+import { ArrowUp, Check, Clock, DotsSixVertical, Moon, PencilSimple, Plus, Sparkle, SunHorizon, Trash } from "@phosphor-icons/react"
 import { useState } from "react"
 import { formatLong, type DayKey } from "../lib/date"
 import { newId } from "../lib/store"
@@ -20,38 +20,52 @@ export const RoutineIcon = ({ item, size = 18 }: { item: RoutineItem; size?: num
 export const ROUTINE_DRAG = "application/x-routine"
 
 /**
- * Your own routine moments, ready to put on days: drag a row onto a day, or tap its + to add it to
- * today (tap the tick to take it off). The + in the heading makes a new one. Every-day ones are noted below.
+ * Quick list: things you do often, defined once. + adds one to today, ✓ adds it to today already
+ * done, or drag it onto any day. Wake up and sleep stay on every day (noted below).
  */
 export function RoutineCard({
   data,
   today,
-  onToggleToday,
+  onAddToday,
+  onAskAi,
   onCreate,
   onEdit,
 }: {
   data: AppData
   today: DayKey
-  onToggleToday: (item: RoutineItem, on: boolean) => void
+  /** Add the item to today as a one-off task; `done` adds it ticked. */
+  onAddToday: (item: RoutineItem, done: boolean) => void
+  /** A sentence for the local AI to turn into tasks ("mai 7h đi chợ 30 phút"). */
+  onAskAi: (note: string) => void
   onCreate: (name: string) => void
   onEdit: () => void
 }) {
   const [open, setOpen] = useState(true)
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState("")
+  // A short "Added" note on the row you just used.
+  const [flash, setFlash] = useState<{ id: string; done: boolean } | null>(null)
+  const [ask, setAsk] = useState("")
   const own = data.routine.items.filter((i) => !i.daily)
   const daily = data.routine.items.filter((i) => i.daily)
-  const onToday = new Set(data.routine.days[today] ?? [])
+  // How many of each are on today already, and how many of those are done (matched by name).
+  const todayTasks = data.tasks.filter((t) => t.day === today)
+  const countOf = (n: string) => todayTasks.filter((t) => t.name === n)
   const create = () => {
     if (name.trim()) onCreate(name)
     setName("")
     setAdding(false)
   }
+  const add = (i: RoutineItem, done: boolean) => {
+    onAddToday(i, done)
+    setFlash({ id: i.id, done })
+    setTimeout(() => setFlash((f) => (f?.id === i.id ? null : f)), 1400)
+  }
 
   return (
     <section>
-      <PillHeader label="Routine" count={String(own.length)} open={open} onToggle={() => setOpen((o) => !o)}>
-        <button onClick={onEdit} aria-label="Edit routine" title="Edit routine" className={pillAction}>
+      <PillHeader label="Quick list" count={String(own.length)} open={open} onToggle={() => setOpen((o) => !o)}>
+        <button onClick={onEdit} aria-label="Edit quick list" title="Edit quick list" className={pillAction}>
           <PencilSimple size={14} weight="bold" />
         </button>
         <button
@@ -59,8 +73,8 @@ export function RoutineCard({
             setOpen(true)
             setAdding(true)
           }}
-          aria-label="New routine moment"
-          title="New routine moment"
+          aria-label="New quick item"
+          title="New quick item"
           className={pillAction}
         >
           <Plus size={14} weight="bold" />
@@ -69,10 +83,36 @@ export function RoutineCard({
 
       {open && (
         <>
-          <p className="mt-2 px-1 text-xs text-ink-3">Drag onto a day, or tap + to add today.</p>
+          {/* Tell the local AI in a sentence; it opens with the tasks it read, to check and add. */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!ask.trim()) return
+              onAskAi(ask.trim())
+              setAsk("")
+            }}
+            className="mt-2.5 flex h-11 items-center gap-2 rounded-2xl border border-line bg-surface pr-1.5 pl-3 shadow-card focus-within:border-accent"
+          >
+            <Sparkle size={16} weight="fill" className="shrink-0 text-accent" />
+            <input
+              value={ask}
+              onChange={(e) => setAsk(e.target.value)}
+              maxLength={500}
+              placeholder="Tell AI: mai 7h đi chợ 30 phút…"
+              aria-label="Add tasks with AI"
+              title="⌘K"
+              className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
+            />
+            <button type="submit" disabled={!ask.trim()} aria-label="Read with AI" className="press grid size-8 shrink-0 place-items-center rounded-full bg-accent text-on-accent disabled:opacity-30">
+              <ArrowUp size={15} weight="bold" />
+            </button>
+          </form>
+          <p className="mt-2 px-1 text-xs text-ink-3">+ adds to today · ✓ adds it done · or drag onto any day.</p>
           <ul className="mt-2.5 space-y-2.5">
             {own.map((i) => {
-              const on = onToday.has(i.id)
+              const on = countOf(i.name)
+              const doneToday = on.filter((t) => t.done).length
+              const f = flash?.id === i.id ? flash : null
               return (
                 <li
                   key={i.id}
@@ -83,21 +123,39 @@ export function RoutineCard({
                     e.dataTransfer.effectAllowed = "copy"
                   }}
                   title="Drag onto a day"
-                  className={`${listRow} cursor-grab active:cursor-grabbing`}
+                  className={`${listRow} cursor-grab select-none active:cursor-grabbing`}
                 >
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2" aria-hidden>
-                    <Clock size={14} />
+                    <DotsSixVertical size={14} />
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{i.name}</span>
-                  <DotsSixVertical size={16} className="shrink-0 text-ink-3" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13.5px] font-medium">{i.name}</span>
+                    {f ? (
+                      <span className="block text-[11px] text-accent">{f.done ? "Added to today · done" : "Added to today"}</span>
+                    ) : on.length > 0 ? (
+                      <span className="block text-[11px] text-ink-3">
+                        Today ×{on.length}
+                        {doneToday ? ` · ${doneToday} done` : ""}
+                      </span>
+                    ) : null}
+                  </span>
                   <button
-                    onClick={() => onToggleToday(i, !on)}
-                    aria-pressed={on}
-                    aria-label={on ? `Remove ${i.name} from today` : `Add ${i.name} to today`}
-                    title={on ? "On today · tap to remove" : "Add to today"}
-                    className={`press grid size-7 shrink-0 place-items-center rounded-full ${on ? "bg-accent text-on-accent" : "bg-accent-soft text-accent"}`}
+                    onClick={() => add(i, false)}
+                    aria-label={`Add ${i.name} to today`}
+                    title="Add to today"
+                    className="press grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2"
                   >
-                    {on ? <Check size={13} weight="bold" /> : <Plus size={13} weight="bold" />}
+                    <Plus size={15} weight="bold" />
+                  </button>
+                  <button
+                    onClick={() => add(i, true)}
+                    aria-label={`Add ${i.name} to today, done`}
+                    title="Add to today, done"
+                    className={`press grid size-8 shrink-0 place-items-center rounded-full border-[1.5px] ${
+                      f?.done ? "border-transparent bg-accent text-on-accent" : "border-ink-2 text-ink-2"
+                    }`}
+                  >
+                    <Check size={14} weight="bold" className={f?.done ? "pop" : ""} />
                   </button>
                 </li>
               )
@@ -105,7 +163,7 @@ export function RoutineCard({
             {adding && (
               <li className={listRow}>
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-3" aria-hidden>
-                  <Clock size={14} />
+                  <Plus size={14} />
                 </span>
                 <input
                   autoFocus
@@ -121,14 +179,14 @@ export function RoutineCard({
                   onBlur={create}
                   maxLength={40}
                   placeholder="Name, then Enter"
-                  aria-label="New routine moment"
+                  aria-label="New quick item"
                   className="h-9 min-w-0 flex-1 bg-transparent text-[13.5px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-3"
                 />
               </li>
             )}
             {own.length === 0 && !adding && (
               <li>
-                <DashedEmpty text="Your own moments" onAdd={() => setAdding(true)} addLabel="New routine moment" />
+                <DashedEmpty text="Things you do often" onAdd={() => setAdding(true)} addLabel="New quick item" />
               </li>
             )}
           </ul>

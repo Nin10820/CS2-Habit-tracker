@@ -63,6 +63,9 @@ export type Task = {
  */
 export type RoutineItem = { id: string; name: string; daily?: boolean; when: "morning" | "evening"; usual?: string }
 
+/** One day's check-in in History. */
+export type JournalEntry = { rating?: number; note?: string; ai?: string }
+
 export type AppData = {
   version: 3
   /** First day the app was used: tasks only count from here, so earlier days aren't "missed". */
@@ -78,6 +81,8 @@ export type AppData = {
   order: Record<DayKey, string[]>
   /** Seconds the focus clock ran, per day. */
   focus: Record<DayKey, number>
+  /** Your daily check-in: how focused you felt (1–10), a note, and the AI's read of the day. */
+  journal: Record<DayKey, JournalEntry>
   /** Routine moments, the days the non-daily ones were added to, and the time each was logged (id → day → "HH:MM"). */
   routine: { items: RoutineItem[]; days: Record<DayKey, string[]>; log: Record<string, Record<DayKey, string>> }
 }

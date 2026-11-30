@@ -13,7 +13,7 @@ export const CARD_DRAG = "application/x-day-card"
 export type CardDrag = { from: DayKey; kind: "group" | "task"; id: string }
 
 /** Today's column tint: opaque, so the pinned heading can use it too and hide the cards scrolling under. */
-export const TODAY_BG ="color-mix(in oklab, var(--accent) 3.5%, var(--bg))"
+export const TODAY_BG = "var(--today-bg)"
 
 /**
  * Props for a clickable title inside a draggable card. Chrome won't start a drag from a <button>,

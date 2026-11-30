@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mlc-ai/web-llm": "0.2.87",
     "@phosphor-icons/react": "2.1.7",
     "marked": "15.0.12",
     "react": "19.1.0",

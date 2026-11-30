@@ -3,7 +3,7 @@ import { DEFAULT_GROUPS, DEFAULT_ROUTINE } from "../config/defaults"
 import { COLORS, ICONS, WEEK, type GroupColor, type IconName, type Weekday } from "../config/groups"
 import { startOfWeek, todayKey, weekdayId, type DayKey } from "./date"
 import { planOn } from "./plan"
-import type { AppData, Group, GroupTask, Plan, RoutineItem, Task } from "./types"
+import type { AppData, Group, GroupTask, JournalEntry, Plan, RoutineItem, Task } from "./types"
 
 const DATA_KEY = "habit-tracker:v3"
 /** Data from before groups were made in the app: its one-off tasks, check-in start and times are kept. */
@@ -33,6 +33,7 @@ export const defaultData = (): AppData => {
     times: {},
     order: {},
     focus: {},
+    journal: {},
     routine: { items: structuredClone(DEFAULT_ROUTINE), days: {}, log: {} },
   }
 }
@@ -173,6 +174,15 @@ export function parseData(input: unknown): AppData {
     if (dayRe.test(day) && typeof s === "number" && s > 0) focus[day] = Math.min(86_400, Math.round(s))
   }
 
+  const journal: AppData["journal"] = {}
+  for (const [day, e] of Object.entries((obj.journal ?? {}) as Record<string, unknown>)) {
+    if (!dayRe.test(day) || !e || typeof e !== "object") continue
+    const o = e as Record<string, unknown>
+    const rating = typeof o.rating === "number" && o.rating >= 1 && o.rating <= 10 ? Math.round(o.rating) : undefined
+    const entry = { rating, note: str(o.note, 2000), ai: str(o.ai, 2000) }
+    if (entry.rating || entry.note || entry.ai) journal[day] = entry
+  }
+
   // Routine moments. Data from before them gets the defaults, and "Dậy sớm" leaves the old Routine
   // group (waking up is logged as a Routine moment now); that group keeps Planning.
   const r = obj.routine && typeof obj.routine === "object" ? (obj.routine as Record<string, unknown>) : undefined
@@ -215,7 +225,7 @@ export function parseData(input: unknown): AppData {
 
   const moved = moveToActions(groups, plans, checks)
 
-  return { version: 3, startedAt, groups: moved.groups, plans: moved.plans, checks, tasks, times, order, focus, routine: { items, days: routineDays, log } }
+  return { version: 3, startedAt, groups: moved.groups, plans: moved.plans, checks, tasks, times, order, focus, journal, routine: { items, days: routineDays, log } }
 }
 
 /** Your default list: stand-alone actions and one-off tasks, each its own card. */
@@ -288,8 +298,9 @@ export function useStore() {
     })
   }, [])
 
-  const addTask = useCallback((t: TaskInput) => {
-    setData((d) => ({ ...d, tasks: [...d.tasks, { ...t, id: newId(), done: false }] }))
+  /** Add a one-off task. `done` adds it already ticked (the quick list's ✓). */
+  const addTask = useCallback((t: TaskInput, done = false) => {
+    setData((d) => ({ ...d, tasks: [...d.tasks, { ...t, id: newId(), done }] }))
   }, [])
 
   const updateTask = useCallback((id: string, patch: Partial<TaskInput>) => {
@@ -333,6 +344,16 @@ export function useStore() {
   const addFocus = useCallback((day: DayKey, seconds: number) => {
     if (seconds <= 0) return
     setData((d) => ({ ...d, focus: { ...d.focus, [day]: Math.min(86_400, (d.focus[day] ?? 0) + seconds) } }))
+  }, [])
+
+  /** Change a day's check-in in History; an empty entry is removed. */
+  const saveJournal = useCallback((day: DayKey, patch: Partial<JournalEntry>) => {
+    setData((d) => {
+      const entry = { ...d.journal[day], ...patch }
+      const journal = { ...d.journal, [day]: entry }
+      if (!entry.rating && !entry.note && !entry.ai) delete journal[day]
+      return { ...d, journal }
+    })
   }, [])
 
   const replaceAll = useCallback((next: AppData) => setData(next), [])
@@ -455,6 +476,7 @@ export function useStore() {
     setTime,
     setOrder,
     addFocus,
+    saveJournal,
     dropMissedTasks,
     replaceAll,
     saveGroup,

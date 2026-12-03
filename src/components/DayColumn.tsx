@@ -367,10 +367,10 @@ export function DayHead({
                 aria-pressed={!!time}
                 style={{ ["--hc" as string]: colorVar(color) }}
                 className={`press flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-medium disabled:opacity-40 ${
-                  time ? "hc-chip font-semibold" : "border-[1.5px] border-dashed border-[color-mix(in_oklab,var(--hc)_60%,transparent)] bg-surface text-ink"
+                  time ? "hc-fill font-semibold text-surface" : "hc-chip"
                 }`}
               >
-                <Icon size={18} weight={time ? "fill" : "regular"} className={`shrink-0 ${time ? "" : "hc-text"}`} />
+                <Icon size={18} weight={time ? "fill" : "regular"} className="shrink-0" />
                 {/* Not logged: the name (just the icon in narrow columns). Logged: the icon says which, so only the time. */}
                 {!time && <span className="truncate @max-[13rem]:hidden">{item.name}</span>}
                 {time && <span className="shrink-0 tabular-nums">{time}</span>}

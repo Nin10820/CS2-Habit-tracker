@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { DEFAULT_GROUPS, DEFAULT_ROUTINE } from "../config/defaults"
 import { COLORS, ICONS, WEEK, type GroupColor, type IconName, type Weekday } from "../config/groups"
-import { startOfWeek, todayKey, weekdayId, type DayKey } from "./date"
+import { addDays, startOfWeek, todayKey, weekdayId, type DayKey } from "./date"
 import { planOn } from "./plan"
 import type { AppData, Group, GroupTask, JournalEntry, Plan, RoutineItem, Task } from "./types"
 
@@ -23,11 +23,12 @@ function startingPlans(startedAt: DayKey) {
 /** A fresh start: your starting groups, planned every day, nothing ticked yet. */
 export const defaultData = (): AppData => {
   const startedAt = todayKey()
+  const { groups, plans } = toGoals({ groups: structuredClone(DEFAULT_GROUPS), plans: startingPlans(startedAt) }, startedAt)
   return {
     version: 3,
     startedAt,
-    groups: structuredClone(DEFAULT_GROUPS),
-    plans: startingPlans(startedAt),
+    groups,
+    plans,
     checks: {},
     tasks: [],
     times: {},
@@ -96,6 +97,9 @@ export function parseData(input: unknown): AppData {
         note: str(g.note, 300),
         doc: str(g.doc, 50_000),
         standalone: g.standalone === true || undefined,
+        goal: g.goal === true || undefined,
+        archived: g.archived === true || undefined,
+        picks: Array.isArray(g.picks) ? [...new Set(g.picks.flatMap((x) => str(x, 80) ?? []))].slice(0, 50) : undefined,
         color: COLORS.includes(g.color as GroupColor) ? (g.color as GroupColor) : "green",
         icon: typeof g.icon === "string" && g.icon in ICONS ? (g.icon as IconName) : "star",
         time: typeof g.time === "string" && timeRe.test(g.time) ? g.time : undefined,
@@ -223,7 +227,9 @@ export function parseData(input: unknown): AppData {
     }
   }
 
-  const moved = moveToActions(groups, plans, checks)
+  const moved = toGoals(moveToActions(groups, plans, checks), todayKey())
+  // Goals made before they had a pick list get your starting one.
+  for (const g of moved.groups) if (g.goal && !g.picks) g.picks = [...(GOAL_PICKS[g.id] ?? [])]
 
   return { version: 3, startedAt, groups: moved.groups, plans: moved.plans, checks, tasks, times, order, focus, journal, routine: { items, days: routineDays, log } }
 }
@@ -270,6 +276,67 @@ function moveToActions(groups: Group[], plans: Plan[], checks: AppData["checks"]
   return { groups: groups.filter((g) => !gone.has(g.id)), plans: plans.filter((p) => !gone.has(p.group)) }
 }
 
+/** Starting pick lists for the goals: what the log field searches before you add your own. */
+const GOAL_PICKS: Record<string, string[]> = {
+  "ui-ux": ["Work done in FPT task", "Làm 1 project thinking"],
+  "tieng-anh": ["Học từ vựng bằng nghe", "Listening Tactics · ít nhất 2 unit", "Shadowing", "Record"],
+  "the-duc": ["Đạp xe", "Chơi cầu lông", "Hít đất", "Plank", "Gym"],
+}
+
+/** The main goals added on 30 Nov 2026, next to Tiếng Anh (which becomes one). */
+const NEW_GOALS: Group[] = [
+  {
+    id: "ui-ux",
+    label: "UI/UX",
+    title: "Main skill",
+    note: "Đi làm ở cty · rảnh thì tự học UI/UX",
+    icon: "design",
+    color: "violet",
+    goal: true,
+    picks: GOAL_PICKS["ui-ux"],
+    mode: "order",
+    perDay: 1,
+    tasks: [],
+  },
+  {
+    id: "the-duc",
+    label: "Tập thể dục",
+    title: "Mỗi ngày vận động",
+    icon: "gym",
+    color: "green",
+    goal: true,
+    picks: GOAL_PICKS["the-duc"],
+    mode: "order",
+    perDay: 1,
+    tasks: [],
+  },
+]
+/** Groups put away when the goals came in: they stop from today, their past days stay. */
+const RETIRED = new Set(["vlog-sang", "action-cam"])
+
+/**
+ * Nov 2026: three main goals (Tiếng Anh, UI/UX, Tập thể dục) lead the list, then Other.
+ * Vlog sáng and Action cam are archived: their plans end yesterday, so past ticks still count.
+ * Runs once: while there's no UI/UX goal yet.
+ */
+function toGoals({ groups, plans }: { groups: Group[]; plans: Plan[] }, today: DayKey) {
+  if (groups.some((g) => g.goal || g.id === "ui-ux")) return { groups, plans }
+  const yesterday = addDays(today, -1)
+  const marked = groups.map((g) =>
+    g.id === "tieng-anh" ? { ...g, goal: true, picks: [...GOAL_PICKS["tieng-anh"]] } : RETIRED.has(g.id) ? { ...g, archived: true } : g,
+  )
+  const goals = [...marked.filter((g) => g.goal), ...structuredClone(NEW_GOALS)]
+  const rest = marked.filter((g) => !g.goal && !g.archived)
+  const archived = marked.filter((g) => g.archived)
+  const ended = plans.flatMap((p) => {
+    if (!RETIRED.has(p.group)) return [p]
+    if (p.from >= today) return []
+    if (!p.repeat) return [p]
+    return [{ ...p, until: p.until && p.until < yesterday ? p.until : yesterday }]
+  })
+  return { groups: [...goals, ...rest, ...archived], plans: ended }
+}
+
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -299,8 +366,8 @@ export function useStore() {
   }, [])
 
   /** Add a one-off task. `done` adds it already ticked (the quick list's ✓). */
-  const addTask = useCallback((t: TaskInput, done = false) => {
-    setData((d) => ({ ...d, tasks: [...d.tasks, { ...t, id: newId(), done }] }))
+  const addTask = useCallback((t: TaskInput & { id?: string }, done = false) => {
+    setData((d) => ({ ...d, tasks: [...d.tasks, { ...t, id: t.id ?? newId(), done }] }))
   }, [])
 
   const updateTask = useCallback((id: string, patch: Partial<TaskInput>) => {
@@ -344,6 +411,21 @@ export function useStore() {
   const addFocus = useCallback((day: DayKey, seconds: number) => {
     if (seconds <= 0) return
     setData((d) => ({ ...d, focus: { ...d.focus, [day]: Math.min(86_400, (d.focus[day] ?? 0) + seconds) } }))
+  }, [])
+
+  /** Add something new to a goal's pick list (from "Create" in its log field). */
+  const addPick = useCallback((group: string, name: string) => {
+    setData((d) => ({
+      ...d,
+      groups: d.groups.map((g) =>
+        g.id !== group || g.picks?.some((p) => p.toLowerCase() === name.toLowerCase()) ? g : { ...g, picks: [...(g.picks ?? []), name].slice(0, 50) },
+      ),
+    }))
+  }, [])
+
+  /** Take something off a goal's pick list (what you logged with it stays). */
+  const removePick = useCallback((group: string, name: string) => {
+    setData((d) => ({ ...d, groups: d.groups.map((g) => (g.id === group ? { ...g, picks: (g.picks ?? []).filter((p) => p !== name) } : g)) }))
   }, [])
 
   /** Change a day's check-in in History; an empty entry is removed. */
@@ -503,6 +585,8 @@ export function useStore() {
     setOrder,
     addFocus,
     saveJournal,
+    addPick,
+    removePick,
     dropMissedTasks,
     replaceAll,
     saveGroup,

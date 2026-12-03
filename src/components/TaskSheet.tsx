@@ -115,7 +115,7 @@ function PlanForm({
   onNewGroup: () => void
   onDone: () => void
 }) {
-  const free = data.groups.filter((g) => !plansOn(data, g.id, day).length)
+  const free = data.groups.filter((g) => !g.archived && !plansOn(data, g.id, day).length)
   const [group, setGroup] = useState(initialGroup ?? free[0]?.id ?? "")
   const [repeat, setRepeat] = useState(false)
   const [days, setDays] = useState<Weekday[]>(WEEK)
@@ -149,7 +149,7 @@ function PlanForm({
     >
       <fieldset>
         <legend className="text-xs font-semibold text-ink-2">Group</legend>
-        <GroupPicker groups={data.groups} value={group} onChange={setGroup} />
+        <GroupPicker groups={data.groups.filter((g) => !g.archived)} value={group} onChange={setGroup} />
         <button type="button" onClick={onNewGroup} className="press mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent">
           <Plus size={14} weight="bold" /> New group
         </button>
@@ -282,7 +282,7 @@ export function AddSheet({
       {mode === "group" ? (
         <PlanForm day={day} data={data} initialGroup={initialGroup} onAdd={onAddPlan} onNewGroup={onNewGroup} onDone={onClose} />
       ) : (
-        <TaskForm day={day} groups={data.groups} onSave={onAddTask} onDone={onClose} />
+        <TaskForm day={day} groups={data.groups.filter((g) => !g.archived)} onSave={onAddTask} onDone={onClose} />
       )}
     </Sheet>
   )

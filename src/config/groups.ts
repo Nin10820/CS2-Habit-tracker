@@ -15,6 +15,7 @@ import {
   Heart,
   ListChecks,
   MusicNotes,
+  PenNib,
   Star,
   SunHorizon,
   Translate,
@@ -44,6 +45,7 @@ export const ICONS = {
   work: Briefcase,
   heart: Heart,
   list: ListChecks,
+  design: PenNib,
 } satisfies Record<string, Icon>
 export type IconName = keyof typeof ICONS
 export const SINGLE_ICON: Icon = CheckCircle

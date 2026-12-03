@@ -13,7 +13,7 @@ export const OLLAMA_URL = "http://localhost:11434"
 export const BROWSER_MODEL = "Qwen2.5-3B-Instruct-q4f16_1-MLC"
 
 export type Engine = { kind: "ollama"; model: string } | { kind: "browser"; model: string }
-type Message = { role: "system" | "user"; content: string }
+type Message = { role: "system" | "user" | "assistant"; content: string }
 
 /** Ollama's installed models, or null if it isn't running (or this page's origin isn't allowed). */
 export async function ollamaModels(): Promise<string[] | null> {
@@ -229,4 +229,55 @@ Xưng "bạn". Không chào hỏi, không khen sáo rỗng.`,
     .map((t) => t.replace(/^\(?\d[).]\s*/, ""))
     .join(" ")
   return clean.trim().slice(0, 2000)
+}
+
+/** One turn of the chat sidebar. */
+export type ChatTurn = { role: "user" | "assistant"; content: string }
+/** A task the chat adds: like ParsedTask, plus whether you said you already did it. */
+export type ChatTask = ParsedTask & { done: boolean }
+
+/**
+ * The chat sidebar: talk about your day with the local AI. It sees `context` (your goals, today's tasks,
+ * recent scores and notes) and can add tasks or log done ones when you ask. Answers in your language.
+ */
+export async function chat(
+  engine: Engine,
+  turns: ChatTurn[],
+  context: string,
+  today: DayKey,
+  groups: Group[],
+  onProgress?: (text: string, progress: number) => void,
+): Promise<{ reply: string; tasks: ChatTask[] }> {
+  const groupList = groups.map((g) => `${g.id}: ${g.label}${g.picks?.length ? ` (often: ${g.picks.join(", ")})` : ""}`).join("\n")
+  const system = `You are the assistant inside the user's personal habit and focus tracker. Be brief, warm and concrete.
+Reply in the user's language (usually Vietnamese, call them "bạn"). Use the data below; never invent numbers or tasks.
+
+Answer with JSON only: {"reply": string, "add": [{"name": string, "when": string, "time": "HH:MM" or null, "minutes": number or null, "group": string, "done": boolean}]}
+- "reply": your message, plain text (short lines are fine, no markdown headings).
+- "add": ONLY when the user clearly asks to add, plan or log something; otherwise []. Never add for questions or advice.
+  "name": the activity itself, short, without day/time/length. If it matches one of a group's "often" items, use that item's exact text (e.g. "tập gym 45p" → "Gym"). Never use the group's name as the task name.
+  "done": true when they say they already did it (đã, vừa, xong, did, finished), else false.
+  "when": today, tomorrow, after_tomorrow, mon…sun, next_mon…next_sun, or YYYY-MM-DD. Vietnamese: mai = tomorrow, mốt = after_tomorrow, thứ 2 = mon … chủ nhật = sun.
+  "group": an id from the list when the task belongs to that goal/group, else "". "minutes": "30 phút" = 30, "1 tiếng" = 60, "2h" = 120.
+  When "add" is not empty, "reply" says briefly what you added.
+
+Groups:
+${groupList || "(none)"}
+
+The user's data:
+${context}`
+  const messages: Message[] = [{ role: "system", content: system }, ...turns.slice(-12)]
+  const raw = engine.kind === "ollama" ? await chatOllama(engine.model, messages, true) : await chatBrowser(messages, onProgress, true)
+  let json: { reply?: unknown; add?: unknown }
+  try {
+    json = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1))
+  } catch {
+    // Not JSON after all: show what it said.
+    return { reply: raw.trim() || "…", tasks: [] }
+  }
+  const add = Array.isArray(json.add) ? json.add : []
+  // Each one is checked on its own, so "done" stays with its task when a bad one is dropped.
+  const tasks = add.flatMap((a) => readTasks(JSON.stringify({ tasks: [a] }), today, groups).map((t) => ({ ...t, done: !!(a as { done?: unknown })?.done })))
+  const reply = typeof json.reply === "string" && json.reply.trim() ? json.reply.trim() : tasks.length ? "Done." : "…"
+  return { reply: reply.slice(0, 4000), tasks }
 }

@@ -23,6 +23,12 @@ export type Group = {
   doc?: string
   /** Each task is its own card with its own time, instead of one card for the group. */
   standalone?: boolean
+  /** One of your main goals: you log what you did for it each day, and the day counts once there's one. */
+  goal?: boolean
+  /** A goal's list of things you often do for it: the log field searches it, and new ones are added. */
+  picks?: string[]
+  /** No longer used: hidden from the panel and pickers, but its past days still show. */
+  archived?: boolean
   color: GroupColor
   icon: IconName
   /** Expected start "HH:MM" of the group's card. */
